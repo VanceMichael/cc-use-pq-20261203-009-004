@@ -32,4 +32,16 @@ npm start
 - 财务用 `POST /packs` 登记个人课包。用 `POST /payments` 按账单收款，`POST /credits` 根据原付款登记退款。已封存账段不能补写旧业务时间。预览及关账由 `GET /periods/preview` 与 `POST /periods` 提供。关账输入包括起止时间和当前预览的应收、实收、退款、课时与跨段实收。
 - `GET /invoices/:id/explain` 展开冻结价格、计算依据、阶段结果和实收记录。 `GET /finance/reconcile` 核查凭据、课包和闭班有无不一致。 `GET /periods/:id` 查当时归入账段的票据。 `GET /audit` 可按 `subject`、`after`、`limit` 查操作索引。
 
-源码按课型资格与排班、学位和课包、现场授课、财务凭据与本地接入组织。SQLite 事务在同一提交中保存业务状态和原请求回执。测试包括并发预约、授权撤回、部分履约、迟到退款，以及服务重开后按原请求取回回执。
+## 团体课包订单
+
+旅行团先整笔购买同一课型的若干份承诺，再由团主联系人在具体班次分发，成员出发前认领。团体承诺与个人课包、个人现金售课在同一课次并行办理，共用真实学位容量。
+
+- 财务用 `POST /group-orders` 开单：付款人 `organizer`、课型 `product`（可指定 `productVersion`）、份额数 `shareCount`、单份单价 `unitPrice`、回收时间 `reclaimAt` 与份额有效期 `until`。课型必须支持课时扣除；开单只建立可分发承诺，不记为联系人本人的课时。
+- `POST /group-orders/:id/payments` 登记团买预付，金额不能超过课包总价。 `GET /group-orders` 列出订单，`GET /group-orders/:id` 查看可分发、已占位、已认领、已履约、已退款份额及资金口径，`GET /group-orders/:id/shares` 逐份核对。
+- 教务用 `POST /group-orders/:id/shares/:share/holds` 把一份未分发承诺放到指定班次占位（含候选学员），学位与该份额同时从可发余额真实扣减，暂留到期时间不晚于回收时间。团主可对**尚未认领**的占位用 `POST /group-bookings/:id/reassign` 换人、`POST /group-bookings/:id/release` 释放回池。
+- 成员通过 `POST /group-bookings/:id/claim` 凭资格复核认领，承诺随即固定给该成员和原课次；已认领承诺不能再被改人或释放，团体学位不能走通用 `/bookings/:id/confirm`。团主改人与成员认领并发时由版本号与 SQLite 事务保证一份占位只归属一人。
+- 已认领成员开课前退出走 `POST /bookings/:id/withdraw`：不出个人账单，同一学位与课时按原约定回到团主可再次分发，已被他人使用的份额不会同时成为可分发与可退余额。用个人课包另行确认的学位不属于团池，个人余额与团体份额互不挪用。
+- 到 `reclaimAt` 后财务用 `POST /group-orders/:id/reclaim` 回收：未确认占位取消、份额让班组拿回。`disposition=refund` 须带原预付 `payment` 与退款编号 `creditId`，从未履约金额中退回团主；`disposition=retain` 把未确认份额留作有效期内另一次认领。已认领或已履约的承诺不受回收影响。
+- 现场签到、阶段与出勤结论沿用同一套名册流程。团体账单只扣课时、不出现金，闭班后对应份额标记为已履约，既不能再分发也不能再退。团体预付与回收退款纳入账段预览、关账和 `/finance/reconcile` 的资金恒等式核对。
+
+源码按课型资格与排班、学位和课包、现场授课、财务凭据与本地接入组织。SQLite 事务在同一提交中保存业务状态和原请求回执。测试包括并发预约、授权撤回、部分履约、迟到退款、团体份额分发认领与回收，以及服务重开后按原请求取回回执。

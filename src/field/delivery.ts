@@ -5,6 +5,7 @@ import {
 import { eligibility } from '../program/eligibility.js';
 import { issueInvoice } from '../finance/billing.js';
 import { flushExpired } from '../sales/admission.js';
+import { markSharePerformed } from '../sales/groups.js';
 
 function actingCoach(lesson:Lesson,actor:Actor) {
     if (!lesson.coaches.includes(actor.id) || actor.role!=='coach') {
@@ -140,8 +141,12 @@ function closeParticipant(state:State,booking:Booking,lesson:Lesson,actor:Actor,
         conflict('roster_unresolved','名册上还有未核定结果的学员 ' + booking.id);
     }
     const fraction=applicable(lesson,field,outcome.kind,now);
-    return issueInvoice(state,booking,outcome.kind==='absent'?'absent':'teaching',
+    const invoice=issueInvoice(state,booking,outcome.kind==='absent'?'absent':'teaching',
         outcome.kind==='absent'?booking.quote.noShowBps:fraction,actor,now);
+    if (booking.quote.method==='group') {
+        markSharePerformed(state,booking,now);
+    }
+    return invoice;
 }
 
 export function closeClass(state:State,id:string,expected:number,actor:Actor,now:Minute) {

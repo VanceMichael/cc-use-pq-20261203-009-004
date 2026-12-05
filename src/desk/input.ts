@@ -145,7 +145,8 @@ export function slot(data:Input):Slot {
 
 export function totals(raw:unknown) {
     const row=record(raw);
-    const keys=['cashBilled','cashReceived','cashReturned','packageUnits','carries'];
+    const keys=['cashBilled','cashReceived','cashReturned','packageUnits','carries',
+        'groupCashReceived','groupCashReturned'];
     return Object.fromEntries(keys.map(key=>[
         key,whole(row[key],key,key==='carries'?-Number.MAX_SAFE_INTEGER:0,Number.MAX_SAFE_INTEGER),
     ]));

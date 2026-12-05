@@ -82,11 +82,16 @@ export function learnerItinerary(state:State,id:string,now:Minute) {
         return {booking:booking.id,lesson:lesson.id,start:lesson.start,end:lesson.end,venue:lesson.venue,
             track:lesson.product.track,status:operational,lessonStatus:lesson.status,
             confirmedAt:booking.confirmedAt,field:state.field[booking.id]?.resolution?.kind,
+            method:booking.quote.method,group:booking.quote.group,share:booking.quote.share,
             invoice:bill?.id,recognized:bill?.recognized};
     }).sort((a,b)=>a.start-b.start||a.booking.localeCompare(b.booking));
+    const groupShares=Object.values(state.shares).filter(row=>row.learner===id)
+        .map(share=>({id:share.id,order:share.order,status:share.status,units:share.units,
+            lesson:share.lesson,booking:share.booking,claimedAt:share.claimedAt,performedAt:share.performedAt}));
     return {
         learner:id,
         calendar,
         packs:Object.values(state.packs).filter(row=>row.learner===id).map(row=>packBalance(state,row.id,now)),
+        groupShares,
     };
 }

@@ -71,6 +71,10 @@ export function makeQuote(state:State,lesson:Lesson,learner:string,packId:string
 }
 
 export function priced(quote:Quote,weighted:number) {
+    if (quote.method==='group') {
+        const units=rounded(quote.packUnits,weighted);
+        return {units,cash:0,effective:Math.floor(quote.total/quote.packUnits)*units};
+    }
     const units=quote.method==='pack' ? rounded(quote.packUnits,weighted) : 0;
     const cash=quote.method==='cash' ? rounded(quote.cashPrice,weighted) : 0;
     const effective=quote.method==='pack' ? Math.floor(quote.total/quote.packUnits)*units : cash;

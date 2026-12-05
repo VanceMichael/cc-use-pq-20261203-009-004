@@ -92,10 +92,20 @@ export function desk(file:string,clock:Clock=actualClock,onError?:(error:unknown
                     const key=pathKey(match);
                     const reqKey=input.id(request.headers['idempotency-key'],'请求编号');
                     const data=await receive(request);
+                    const pathKeys=match.slice(1).map((part,_index)=>{
+                        try {
+                            return input.id(decodeURIComponent(part??''));
+                        } catch (error) {
+                            if (error instanceof URIError) {
+                                throw new DeskError(400,'path_encoding','路径编码不合法');
+                            }
+                            throw error;
+                        }
+                    });
                     const subject=key || input.optional(data.id,v=>input.id(v)) || 'desk';
-                    const digest=fingerprint({operation:command.name,key,data});
+                    const digest=fingerprint({operation:command.name,key:pathKeys.join('/'),data});
                     const result=journal.write({actor,key:reqKey,digest,operation:command.name,subject,at:now},
-                        state=>command.process(state,data,actor,now,key));
+                        state=>command.process(state,data,actor,now,...pathKeys));
                     send(response,200,result);
                     return;
                 }

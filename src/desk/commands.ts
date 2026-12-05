@@ -6,6 +6,10 @@ import { addConsent, recordAssessment, registerLearner, revokeConsent } from '..
 import { changeSlot, createLesson, reviseCapacity } from '../program/planner.js';
 import { cancelLesson, confirmBooking, flushExpired, hold, withdrawBooking } from '../sales/admission.js';
 import { extendPack, sellPack } from '../sales/entitlements.js';
+import {
+    claimGroupBooking, openGroupOrder, payGroup, placeGroupHold, reclaimGroupOrder,
+    reassignGroupHold, releaseGroupHold,
+} from '../sales/groups.js';
 import { amendUnbilledMark, closeClass, markCheckin, markStage, openClass, resolveClassVisit } from '../field/delivery.js';
 import { collect, refund } from '../finance/billing.js';
 import { closePeriod } from '../finance/periods.js';
@@ -15,7 +19,7 @@ interface Command {
     role:Role;
     name:string;
     path:RegExp;
-    process:(s:State,d:input.Input,a:Actor,now:Minute,key:string)=>unknown;
+    process:(s:State,d:input.Input,a:Actor,now:Minute,...keys:string[])=>unknown;
 }
 
 export const commands:Command[]=[
@@ -88,6 +92,49 @@ export const commands:Command[]=[
     {
         role:'finance',name:'pack_extend',path:/^\/packs\/([^/]+)\/extend$/,
         process:(state,data,_actor,now,id)=>extendPack(state,id,input.revision(data.expected),input.time(data.until),now),
+    },
+    {
+        role:'finance',name:'group_open',path:/^\/group-orders$/,
+        process:(state,data,_actor,now)=>openGroupOrder(state,{
+            id:input.id(data.id),organizer:input.id(data.organizer,'团主联系人'),
+            product:input.id(data.product),version:input.optional(data.productVersion,input.revision),
+            shareCount:input.whole(data.shareCount,'份额数量',1,200),
+            unitPrice:input.cents(data.unitPrice),reclaimAt:input.time(data.reclaimAt),
+            until:input.time(data.until),
+        },now),
+    },
+    {
+        role:'finance',name:'group_pay',path:/^\/group-orders\/([^/]+)\/payments$/,
+        process:(state,data,actor,now,id)=>payGroup(state,{
+            id:input.id(data.id),order:id,amount:input.cents(data.amount),at:input.time(data.at),
+        },actor,now),
+    },
+    {
+        role:'office',name:'group_hold_place',path:/^\/group-orders\/([^/]+)\/shares\/([^/]+)\/holds$/,
+        process:(state,data,_actor,now,id,shareId)=>placeGroupHold(state,id,shareId,
+            input.id(data.booking),input.id(data.lesson),input.id(data.learner),now),
+    },
+    {
+        role:'office',name:'group_hold_reassign',path:/^\/group-bookings\/([^/]+)\/reassign$/,
+        process:(state,data,_actor,now,id)=>reassignGroupHold(state,id,input.revision(data.expected),
+            input.id(data.learner),now),
+    },
+    {
+        role:'office',name:'group_hold_release',path:/^\/group-bookings\/([^/]+)\/release$/,
+        process:(state,data,_actor,now,id)=>releaseGroupHold(state,id,input.revision(data.expected),now),
+    },
+    {
+        role:'office',name:'group_booking_claim',path:/^\/group-bookings\/([^/]+)\/claim$/,
+        process:(state,data,_actor,now,id)=>claimGroupBooking(state,id,input.revision(data.expected),now),
+    },
+    {
+        role:'finance',name:'group_reclaim',path:/^\/group-orders\/([^/]+)\/reclaim$/,
+        process:(state,data,actor,now,id)=>reclaimGroupOrder(state,id,input.revision(data.expected),{
+            disposition:input.choice(data.disposition,'回收方式',['refund','retain']),
+            reason:input.string(data.reason,'回收说明'),
+            creditId:input.optional(data.creditId,v=>input.id(v)),
+            payment:input.optional(data.payment,v=>input.id(v)),
+        },actor,now),
     },
     {
         role:'office',name:'booking_hold',path:/^\/bookings$/,

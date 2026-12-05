@@ -3,6 +3,7 @@ import { profile } from '../program/eligibility.js';
 import { availablePlanning, enrollmentOptions } from '../program/availability.js';
 import { roster } from '../program/planner.js';
 import { packBalance } from '../sales/entitlements.js';
+import { groupBalance, sharesOf } from '../sales/groups.js';
 import { atVenue, brief, learnerItinerary } from '../field/gate.js';
 import { aging, balanceInvoice } from '../finance/billing.js';
 import { previewPeriod, receiptBook } from '../finance/periods.js';
@@ -95,6 +96,21 @@ export const queries:Query[]=[
     {
         roles:['office','finance'],path:/^\/packs\/([^/]+)$/,
         view:(s,_p,n,id)=>({pack:find(s.packs,id,'pack'),balance:packBalance(s,id,n)}),
+    },
+    {
+        roles:['office','finance'],path:/^\/group-orders$/,
+        view:s=>Object.values(s.groups).map(order=>({
+            id:order.id,organizer:order.organizer,product:order.product,shareCount:order.shareCount,
+            createdAt:order.createdAt,reclaimAt:order.reclaimAt,until:order.until,revision:order.revision,
+        })).sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id)),
+    },
+    {
+        roles:['office','finance'],path:/^\/group-orders\/([^/]+)$/,
+        view:(s,_p,n,id)=>groupBalance(s,id,n),
+    },
+    {
+        roles:['office','finance'],path:/^\/group-orders\/([^/]+)\/shares$/,
+        view:(s,_p,_n,id)=>({order:id,shares:sharesOf(s,id)}),
     },
     {
         roles:['office','finance'],path:/^\/bookings\/([^/]+)$/,

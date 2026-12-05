@@ -63,7 +63,40 @@ try {
     assert.equal(pack.balance.held,0);
     const reconcile=await use('/finance/reconcile',undefined,'finance');
     assert.equal(reconcile.ok,true);
-    console.log(JSON.stringify({lesson:settled.lesson.id,invoice:settled.invoices[0],pack:pack.balance},null,2));
+
+    // 团体订单：团主一次购买两份承诺，先占位、成员认领，再随班完成一份。
+    await use('/learners',{id:'meng',name:'团员小孟',birth:'1996-02-11'});
+    await use('/lessons',{id:'group-lesson',product:'ski-intro',venue:'hillside',
+        start:day+180,end:day+240,coaches:['coach-li'],seatCount:3});
+    const group=await use('/group-orders',{id:'team',organizer:'lin',product:'ski-intro',
+        shareCount:2,unitPrice:2000,reclaimAt:day+170,until:day+2500},'finance');
+    assert.equal(group.shareCount,2);
+    await use('/group-orders/team/payments',{id:'team-pay',amount:2*2000*10,at:now},'finance');
+    await use('/group-orders/team/shares/team-s1/holds',
+        {booking:'team-seat',lesson:'group-lesson',learner:'meng'});
+    await use('/group-bookings/team-seat/claim',{expected:1});
+    now=day+180;
+    const groupRoster=await use('/lessons/group-lesson/roster');
+    const groupOpen=await use('/field/lessons/group-lesson/open',
+        {expected:groupRoster.revision},'coach');
+    await use('/field/bookings/team-seat/checkin',{expected:1},'coach');
+    now=day+205;
+    await use('/field/bookings/team-seat/stages',{stage:0,expected:2,units:10000,at:now,note:'团课第一阶段'},'coach');
+    await use('/field/bookings/team-seat/stages',{stage:1,expected:3,units:10000,at:now,note:'团课第二阶段'},'coach');
+    await use('/field/bookings/team-seat/resolve',{expected:4,kind:'taught',reason:'团体学员完成整课'},'coach');
+    now=day+240;
+    const groupClose=await use('/field/lessons/group-lesson/close',
+        {expected:groupOpen.lesson.rosterRevision},'coach');
+    assert.equal(groupClose.invoices[0].cash,0);
+    assert.equal(groupClose.invoices[0].units,10);
+    const team=await use('/group-orders/team');
+    assert.equal(team.totals.performed,1);
+    assert.equal(team.totals.available,1);
+    const finalCheck=await use('/finance/reconcile',undefined,'finance');
+    assert.equal(finalCheck.ok,true);
+    assert.equal(finalCheck.groupCashCollected,2*2000*10);
+    console.log(JSON.stringify({lesson:settled.lesson.id,invoice:settled.invoices[0],pack:pack.balance,
+        groupOrder:team.order.id,groupTotals:team.totals},null,2));
 } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));

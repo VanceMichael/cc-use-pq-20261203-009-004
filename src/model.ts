@@ -5,6 +5,7 @@ export type Minute = number;
 export type BookingStatus = 'held' | 'enrolled' | 'cancelled' | 'expired' | 'bumped';
 export type SessionStatus = 'open' | 'running' | 'closed' | 'cancelled';
 export type Outcome = 'taught' | 'interrupted' | 'excused' | 'absent';
+export type ShareStatus = 'available' | 'assigned' | 'claimed' | 'performed' | 'refunded';
 
 export interface Actor {
     id: string;
@@ -104,8 +105,10 @@ export interface Quote {
     productVersion: number;
     cashPrice: number;
     packUnits: number;
-    method: 'cash' | 'pack';
+    method: 'cash' | 'pack' | 'group';
     pack?: string;
+    group?: string;
+    share?: string;
     total: number;
     stageWeights: number[];
     lateMinutes: number;
@@ -187,6 +190,53 @@ export interface Credit {
     clerk: string;
 }
 
+export interface GroupShare {
+    id: string;
+    order: string;
+    status: ShareStatus;
+    units: number;
+    learner?: string;
+    booking?: string;
+    lesson?: string;
+    claimedAt?: Minute;
+    performedAt?: Minute;
+    refundedAt?: Minute;
+}
+
+export interface GroupOrder {
+    id: string;
+    organizer: string;
+    product: string;
+    productVersion: number;
+    track: Track;
+    unitPrice: number;
+    unitsPerShare: number;
+    shareCount: number;
+    createdAt: Minute;
+    reclaimAt: Minute;
+    until: Minute;
+    revision: number;
+}
+
+export interface GroupPayment {
+    id: string;
+    order: string;
+    amount: number;
+    at: Minute;
+    clerk: string;
+}
+
+export interface GroupCredit {
+    id: string;
+    order: string;
+    payment: string;
+    shares: string[];
+    amount: number;
+    at: Minute;
+    reason: string;
+    clerk: string;
+}
+
 export interface Period {
     id: string;
     from: Minute;
@@ -196,10 +246,14 @@ export interface Period {
     invoices: string[];
     payments: string[];
     credits: string[];
+    groupPayments: string[];
+    groupCredits: string[];
     cashBilled: number;
     cashReceived: number;
     cashReturned: number;
     packageUnits: number;
+    groupCashReceived: number;
+    groupCashReturned: number;
     carries: number;
 }
 
@@ -216,6 +270,10 @@ export interface State {
     payments: Record<string, Payment>;
     credits: Record<string, Credit>;
     periods: Record<string, Period>;
+    groups: Record<string, GroupOrder>;
+    shares: Record<string, GroupShare>;
+    groupPayments: Record<string, GroupPayment>;
+    groupCredits: Record<string, GroupCredit>;
 }
 
 export function emptyState(): State {
@@ -232,6 +290,10 @@ export function emptyState(): State {
         payments: {},
         credits: {},
         periods: {},
+        groups: {},
+        shares: {},
+        groupPayments: {},
+        groupCredits: {},
     };
 }
 

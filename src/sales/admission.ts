@@ -3,6 +3,7 @@ import { active, conflict, expectRevision, find, insert, participants, refuse,
 import { eligibility } from '../program/eligibility.js';
 import { overlapsLearner } from '../program/planner.js';
 import { makeQuote, verifyPack } from './entitlements.js';
+import { returnShareIfOpen, returnShareOnProviderStop, withdrawGroupBooking } from './groups.js';
 import { issueInvoice } from '../finance/billing.js';
 
 export function flushExpired(state:State,now:Minute,only?:string) {
@@ -17,6 +18,9 @@ export function flushExpired(state:State,now:Minute,only?:string) {
         row.revision+=1;
         const lesson=find(state.lessons,row.lesson,'lesson');
         lesson.rosterRevision+=1;
+        if (returnShareIfOpen(state,row)) {
+            row.disposition='group_hold_expired';
+        }
         released.push(row.id);
     }
     return released;
@@ -50,6 +54,9 @@ export function hold(state:State, id:string, lessonId:string, learnerId:string, 
 
 export function confirmBooking(state:State,id:string,expected:number,now:Minute) {
     const booking=find(state.bookings,id,'booking');
+    if (booking.quote.method==='group') {
+        refuse('group_claim_route','团体名额须由成员通过团体认领确认');
+    }
     const lesson=find(state.lessons,booking.lesson,'lesson');
     expectRevision(booking.revision,expected);
     if (booking.status!=='held' || booking.expiresAt<=now || lesson.status!=='open' || now>=lesson.start) {
@@ -75,7 +82,12 @@ export function confirmBooking(state:State,id:string,expected:number,now:Minute)
 }
 
 export function withdrawBooking(state:State,id:string,expected:number,reason:string, actor:Actor, now:Minute) {
-    const booking=find(state.bookings,id,'booking');
+    const found=find(state.bookings,id,'booking');
+    if (found.quote.method==='group') {
+        const result=withdrawGroupBooking(state,id,expected,reason,now);
+        return {booking:result.booking,invoice:undefined};
+    }
+    const booking=found;
     const lesson=find(state.lessons,booking.lesson,'lesson');
     expectRevision(booking.revision,expected);
     if (!active(booking,now) || lesson.status!=='open' || now>=lesson.start) {
@@ -102,6 +114,15 @@ export function cancelLesson(state:State,id:string,expected:number,reason:string
     const affected=participants(state,id,now);
     const invoices=[];
     for (const entry of affected) {
+        if (entry.quote.method==='group') {
+            // 班组停班不消费团体份额，学位与课时按原约定回到团主。
+            entry.status='cancelled';
+            entry.disposition=reason;
+            entry.endedAt=now;
+            entry.revision+=1;
+            returnShareOnProviderStop(state,entry);
+            continue;
+        }
         if (entry.status==='enrolled') {
             invoices.push(issueInvoice(state,entry,'operator',0,actor,now));
         }

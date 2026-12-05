@@ -10,6 +10,8 @@ export function previewPeriod(state:State,from:Minute,to:Minute) {
     const invoices=byDate(Object.values(state.invoices),i=>i.createdAt,from,to);
     const payments=byDate(Object.values(state.payments),p=>p.at,from,to);
     const credits=byDate(Object.values(state.credits),c=>c.at,from,to);
+    const groupPayments=byDate(Object.values(state.groupPayments),p=>p.at,from,to);
+    const groupCredits=byDate(Object.values(state.groupCredits),c=>c.at,from,to);
     const carry=addAmounts(payments.filter(row=>find(state.invoices,row.invoice,'invoice').createdAt<from),row=>row.amount)
         -addAmounts(credits.filter(row=>find(state.invoices,row.invoice,'invoice').createdAt<from),row=>row.amount);
     return {
@@ -17,10 +19,14 @@ export function previewPeriod(state:State,from:Minute,to:Minute) {
         invoices:invoices.map(row=>row.id).sort(),
         payments:payments.map(row=>row.id).sort(),
         credits:credits.map(row=>row.id).sort(),
+        groupPayments:groupPayments.map(row=>row.id).sort(),
+        groupCredits:groupCredits.map(row=>row.id).sort(),
         cashBilled:addAmounts(invoices,row=>row.cash),
         cashReceived:addAmounts(payments,row=>row.amount),
         cashReturned:addAmounts(credits,row=>row.amount),
         packageUnits:addAmounts(invoices,row=>row.units),
+        groupCashReceived:addAmounts(groupPayments,row=>row.amount),
+        groupCashReturned:addAmounts(groupCredits,row=>row.amount),
         carries:carry,
     };
 }
@@ -64,6 +70,9 @@ export function receiptBook(state:State,id:string) {
         invoices,
         payments:period.payments.map(key=>find(state.payments,key,'payment')),
         credits:period.credits.map(key=>find(state.credits,key,'credit')),
+        groupPayments:period.groupPayments.map(key=>find(state.groupPayments,key,'group_payment')),
+        groupCredits:period.groupCredits.map(key=>find(state.groupCredits,key,'group_credit')),
         netCash:period.cashReceived-period.cashReturned,
+        netGroupCash:period.groupCashReceived-period.groupCashReturned,
     };
 }

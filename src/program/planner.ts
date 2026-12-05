@@ -3,6 +3,7 @@ import {
     type Booking, type Lesson, type Minute, type Product, type State,
 } from '../model.js';
 import { canTeach, chooseProduct } from './catalog.js';
+import { returnShareIfOpen } from '../sales/groups.js';
 
 export interface Slot {
     venue:string;
@@ -98,6 +99,7 @@ export function reviseCapacity(state:State, id:string, expected:number, count:nu
         booking.endedAt=now;
         booking.disposition='operator_capacity';
         booking.revision+=1;
+        returnShareIfOpen(state,booking);
     }
     lesson.seatCount=count;
     lesson.rosterRevision+=1;
@@ -131,6 +133,9 @@ export function roster(state:State, lesson:Lesson, now:Minute) {
         learner:value.learner,
         revision:value.revision,
         expiresAt:value.expiresAt,
+        source:value.quote.method==='group'?'group':(value.quote.pack?'pack':'cash'),
+        group:value.quote.group,
+        share:value.quote.share,
     }));
     return {
         lesson:lesson.id,
